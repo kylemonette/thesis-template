@@ -1,4 +1,4 @@
-# A URI Graduate Thesis Template
+# URI Graduate Thesis Template
 
 ### Author: Kyle Monette, [kylemonette.github.io](https://kylemonette.github.io)
 
@@ -6,7 +6,10 @@
 
 ---
 
-This repository is a modern upgrade to the URI graduate school LaTeX thesis template, `urithesis.cls` version 2.0 by Timothy Toolan. It is a modified version of that work; see [License](#license) below.
+This repository is a modern upgrade to the URI graduate school LaTeX thesis template, `urithesis.cls` version 2.0 by Timothy Toolan.
+It is a modified version of that work; see [License](#license) below.
+
+[Now available on CTAN!](https://ctan.org/pkg/rhode-island-thesis)
 
 The documentation is in [`rhode-island-thesis-doc.pdf`](rhode-island-thesis-doc.pdf).
 
@@ -46,7 +49,7 @@ Alternatively, Overleaf works well.
 
      On systems without `sh`, run the `bibtex` commands listed in `genbib.txt`, then `pdflatex rhode-island-thesis` twice.
 
-See the comments at the top of `rhode-island-thesis.tex` and `rhode-island-thesis.cls` for the full list of class options.
+See the comments at the top of [`rhode-island-thesis.tex`](rhode-island-thesis.tex) and [`rhode-island-thesis.cls`](rhode-island-thesis.cls) for the full list of class options.
 
 ## Files
 
