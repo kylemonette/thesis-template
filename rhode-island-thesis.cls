@@ -130,7 +130,7 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \NeedsTeXFormat{LaTeX2e}[2020/10/01]
-\ProvidesClass{rhode-island-thesis}[2026/10/29 v3.1 University of Rhode Island thesis format]
+\ProvidesClass{rhode-island-thesis}[2026/12/30 v3.2 University of Rhode Island thesis format]
 
 %----------------------------------------------------------------------
 % Required packages loaded early so options can use them
@@ -278,7 +278,7 @@
     \immediate\write\@mainaux{\string\gdef\string\@multappendix{Y}}%
   }{%
     \booltrue{@gotfirstappendix}%
-    \boolfalse{@sequential}% appendix figures/tables must not be sequential
+    \@makenonsequential% appendix figures/tables must not be sequential
     \startappendix%
     \immediate\write\@auxout{%
       \string\@writefile{toc}{{\vskip 1.0ex plus\p@
@@ -342,7 +342,7 @@
 %----------------------------------------------------------------------
 
 % Double-spacing tuned for each supported font size
-\def\doublespace{%
+\def\uri@doublespace{%
   \renewcommand{\baselinestretch}{1.66}%
   \renewcommand{\arraystretch}{0.602}%
   \normalsize%
@@ -350,7 +350,7 @@
 
 \def\@tmppt{11pt}
 \ifx\@optptsize\@tmppt
-  \def\doublespace{%
+  \def\uri@doublespace{%
     \renewcommand{\baselinestretch}{1.62}%
     \renewcommand{\arraystretch}{0.617}%
     \normalsize%
@@ -359,21 +359,87 @@
 
 \def\@tmppt{10pt}
 \ifx\@optptsize\@tmppt
-  \def\doublespace{%
+  \def\uri@doublespace{%
     \renewcommand{\baselinestretch}{1.67}%
     \renewcommand{\arraystretch}{0.599}%
     \normalsize%
   }
 \fi
 
-\def\singlespace{%
+\def\uri@singlespace{%
   \renewcommand{\baselinestretch}{1.0}%
   \renewcommand{\arraystretch}{1.0}%
   \normalsize%
 }
 
+% User-level names.  The class itself uses only the \uri@ versions, because
+% setspace.sty gives these names a different meaning.
+\let\doublespace\uri@doublespace
+\let\singlespace\uri@singlespace
+
 % Default to double-spacing
-\doublespace
+\uri@doublespace
+
+%----------------------------------------------------------------------
+% Compatibility with setspace.sty
+%
+% setspace defines environments called singlespace and doublespace, which
+% fails if those names are taken.  Free them while it loads.  Afterwards,
+% \begin{singlespace} is setspace's environment and \singlespace on its own
+% is still the class command (likewise for doublespace).
+%----------------------------------------------------------------------
+
+% Generic hook names changed in the November 2021 LaTeX release
+\IfFormatAtLeastTF{2021/11/15}{%
+  \def\uri@pkghook#1#2{package/#1/#2}%
+}{%
+  \def\uri@pkghook#1#2{package/#2/#1}%
+}
+
+% Tables: \arraystretch must cancel \baselinestretch, as in \uri@doublespace
+\def\uri@matcharraystretch{%
+  \edef\arraystretch{\strip@pt
+    \dimexpr\p@*\p@/\dimexpr\baselinestretch\p@\relax\relax}%
+}
+\def\uri@setstretch#1{%
+  \uri@pkgsetstretch{#1}%
+  \uri@matcharraystretch
+}
+
+\def\uri@envsinglespace{singlespace}
+\def\uri@envdoublespace{doublespace}
+\def\uri@singlespacecmd{%
+  \ifx\@currenvir\uri@envsinglespace
+    \expandafter\uri@pkgsinglespace
+  \else
+    \expandafter\uri@singlespace
+  \fi
+}
+\def\uri@doublespacecmd{%
+  \ifx\@currenvir\uri@envdoublespace
+    \expandafter\uri@pkgdoublespace
+  \else
+    \expandafter\uri@doublespace
+  \fi
+}
+
+\def\uri@beforesetspace{%
+  \let\singlespace\@undefined
+  \let\doublespace\@undefined
+  \let\uri@savedstretch\baselinestretch
+}
+\def\uri@aftersetspace{%
+  \let\uri@pkgsinglespace\singlespace
+  \let\uri@pkgdoublespace\doublespace
+  \let\uri@pkgsetstretch\setstretch
+  \let\singlespace\uri@singlespacecmd
+  \let\doublespace\uri@doublespacecmd
+  \let\setstretch\uri@setstretch
+  % A package option such as onehalfspacing has already changed the spacing
+  \ifx\baselinestretch\uri@savedstretch\else\uri@matcharraystretch\fi
+}
+\AddToHook{\uri@pkghook{setspace}{before}}{\uri@beforesetspace}
+\AddToHook{\uri@pkghook{setspace}{after}}{\uri@aftersetspace}
 
 % Suppress spurious hyperref warning about missing TOC level
 \providecommand*{\toclevel@chapterx}{0}
@@ -404,20 +470,51 @@
 \newwrite\@genbibwrite  % genbib.txt and genbib.sh, written at end of document
 
 % Chapter/section heading names
-\renewcommand\contentsname{TABLE OF CONTENTS}
-\renewcommand\listtablename{LIST OF TABLES}
-\renewcommand\listfigurename{LIST OF FIGURES}
+\def\uri@headingnames{%
+  \def\contentsname{TABLE OF CONTENTS}%
+  \def\listtablename{LIST OF TABLES}%
+  \def\listfigurename{LIST OF FIGURES}%
+  \ifbool{@wantmanuscript}{%
+    \def\chaptername{MANUSCRIPT}%
+  }{%
+    \def\chaptername{CHAPTER}%
+  }%
+}
+\uri@headingnames
 \ifbool{@wantchapterref}{%
   \newcommand\listrefname{List of References}%
 }{%
   \newcommand\listrefname{LIST OF REFERENCES}%
 }
 \newcommand\biblioname{BIBLIOGRAPHY}
-\ifbool{@wantmanuscript}{%
-  \renewcommand\chaptername{MANUSCRIPT}%
-}{%
-  \renewcommand\chaptername{CHAPTER}%
+
+% babel redefines these names whenever it selects a language, including at
+% \begin{document}.  Append the class's names to the captions of the loaded
+% languages.  This is done as soon as babel is loaded, so that a later
+% \addto\captionsenglish{...} in the preamble still takes precedence.
+\def\uri@inheadings{\in@{\uri@headingnames}}
+\def\uri@addheadings#1{%
+  \@ifundefined{captions#1}{}{%
+    \expandafter\let\expandafter\uri@captions\csname captions#1\endcsname
+    \expandafter\uri@inheadings\expandafter{\uri@captions}%
+    \ifin@\else
+      \expandafter\addto\csname captions#1\endcsname{\uri@headingnames}%
+    \fi
+  }%
 }
+% With provide=* or \babelprovide, the main language is not in \bbl@loaded.
+\def\uri@babelmain{%
+  \@ifundefined{bbl@main@language}{}{\uri@addheadings{\bbl@main@language}}%
+}
+\def\uri@babelheadings{%
+  \@ifundefined{bbl@loaded}{}{%
+    \@for\uri@lang:=\bbl@loaded\do{\uri@addheadings{\uri@lang}}%
+  }%
+  \uri@babelmain
+}
+\AddToHook{\uri@pkghook{babel}{after}}{\uri@babelheadings}
+% \babelprovide[main,...] may come after babel is loaded
+\AtBeginDocument{\uri@babelmain}
 
 % State flags
 \newbool{@gotfirstchapter}   \boolfalse{@gotfirstchapter}
@@ -690,19 +787,19 @@
 
   % Patch cite.sty's \@nocite if it is loaded, to also count chapter refs
   % and write to the bibliography aux stream.
-  \@ifundefined{@extra@b@citeb}{}{%
+  % The original \@nocite writes the \citation and leaves the cleaned-up key
+  % list in \@no@sparg; it is wrapped, not copied, because the helpers it
+  % uses differ between versions of cite.sty.
+  \@ifpackageloaded{cite}{%
+    \let\uri@nocite\@nocite
     \def\@nocite#1{%
-      \begingroup
-        \let\protect\string
-        \xdef\@no@sparg{\expandafter\@ignsp#1 \: }%
-      \endgroup
-      \if@filesw\immediate\write\@auxout{\string\citation{\@no@sparg}}\fi
+      \uri@nocite{#1}%
       \stepcounter{chaptercitecount}%
       \ifbool{@wantbiblio}{%
         \if@filesw\immediate\write\@bibliowrite{\string\citation{\@no@sparg}}\fi
       }{}%
     }%
-  }%
+  }{}%
 }
 
 % Backward-compatibility alias
@@ -718,7 +815,7 @@
   }{%
     \chapter*{\listrefname}%
   }%
-  \singlespace\vspace{2ex}%
+  \uri@singlespace\vspace{2ex}%
   \list{\@biblabel{\@arabic\c@enumiv}}{%
     \settowidth\labelwidth{\@biblabel{#1}}%
     \leftmargin\labelwidth
@@ -749,7 +846,7 @@
 
 \newenvironment{thesisbib}[1]{%
   \chapter*{\biblioname}%
-  \singlespace\vspace{2ex}%
+  \uri@singlespace\vspace{2ex}%
   \list{\@biblabel{\@arabic\c@enumiv}}{%
     \setlength{\leftmargin}{2.0em}%
     \addtolength{\leftmargin}{-\labelsep}%
@@ -914,14 +1011,27 @@
   \end{center}
 }}
 
-% Reset per-chapter counters appropriately
-\def\cl@chapter{%
-  \setcounter{chaptercitecount}{0}%
+% Counters reset by each new chapter.  \cl@chapter must contain nothing but
+% \@elt{counter} entries: the kernel (\@addtoreset, \counterwithout) and
+% packages such as cleveref expand the whole list, which breaks commands like
+% \setcounter (when calc is loaded) and freezes conditionals.
+\ifbool{@sequential}{%
+  \def\cl@chapter{\@elt{chaptercitecount}\@elt{section}\@elt{footnote}}%
+}{%
+  \def\cl@chapter{\@elt{chaptercitecount}%
+    \@elt{equation}\@elt{figure}\@elt{footnote}\@elt{section}\@elt{table}}%
+}
+
+% Switch to per-chapter figure/table/equation numbering (for appendices).
+% This uses \@cons, not \@addtoreset, which would also redefine the hyperref
+% anchors (\theHequation etc.) and undo changes made by \numberwithin.
+\def\@makenonsequential{%
   \ifbool{@sequential}{%
-    \@elt{section}\@elt{footnote}%
-  }{%
-    \@elt{equation}\@elt{figure}\@elt{footnote}\@elt{section}\@elt{table}%
-  }%
+    \boolfalse{@sequential}%
+    \@cons\cl@chapter{{equation}}%
+    \@cons\cl@chapter{{figure}}%
+    \@cons\cl@chapter{{table}}%
+  }{}%
 }
 
 % Section-level heading formats
@@ -946,21 +1056,29 @@
 
 % Single-spacing in floats, footnotes, and special environments
 \def\@floatboxreset{%
-  \singlespace\reset@font\normalsize\@setminipage}
+  \uri@singlespace\reset@font\normalsize\@setminipage}
 
 \let\uri@footnotetext\@footnotetext
-\def\@footnotetext#1{{\singlespace\uri@footnotetext{#1}}}
+\long\def\@footnotetext#1{{\uri@singlespace\uri@footnotetext{#1}}}
 
+% Text directly before these environments, with no blank line, is still an
+% unfinished paragraph.  It must end before the spacing changes, or all of it
+% is single spaced.  \list ends it, so switch after \list, not in its argument.
 \renewenvironment{quotation}{%
-  \list{}{\singlespace\listparindent 1.5em\itemindent\listparindent
-    \rightmargin\leftmargin\parsep\z@\@plus\p@}\item\relax%
+  \list{}{\listparindent 1.5em\itemindent\listparindent
+    \rightmargin\leftmargin\parsep\z@\@plus\p@}\uri@singlespace\item\relax%
 }{\endlist}
 
 \renewenvironment{quote}{%
-  \list{}{\singlespace\rightmargin\leftmargin}\item\relax%
+  \list{}{\rightmargin\leftmargin}\uri@singlespace\item\relax%
 }{\endlist}
 
-\def\verbatim{\singlespace\@verbatim\frenchspacing\@vobeyspaces\@xverbatim}
+% Here the paragraph is ended explicitly, since switching after \@verbatim would
+% undo a font size set in \verbatim@font.  \partopsep is only for environments
+% that start a new paragraph, so it is dropped, as \trivlist would do.
+\def\verbatim{%
+  \ifhmode\unskip\par\partopsep\z@\fi
+  \uri@singlespace\@verbatim\frenchspacing\@vobeyspaces\@xverbatim}
 
 % Captions use a period separator instead of a colon
 \long\def\@makecaption#1#2{%
@@ -1160,7 +1278,7 @@
     \addvspace{10pt}%
     \let\saveaddvspace\addvspace
     \def\addvspace##1{}%
-    \singlespace
+    \uri@singlespace
     \setlength{\parskip}{1em}%
     \chapter*{\contentsname}%
     \addcontentsline{toc}{chapterx}{\contentsname}%
@@ -1181,7 +1299,7 @@
     \addvspace{10pt}%
     \let\saveaddvspace\addvspace
     \def\addvspace##1{}%
-    \singlespace
+    \uri@singlespace
     \setlength{\parskip}{1em}%
     \chapter*{\listtablename}%
     \addcontentsline{toc}{chapterx}{\listtablename}%
@@ -1203,7 +1321,7 @@
     \addvspace{10pt}%
     \let\saveaddvspace\addvspace
     \def\addvspace##1{}%
-    \singlespace
+    \uri@singlespace
     \setlength{\parskip}{1em}%
     \chapter*{\listfigurename}%
     \addcontentsline{toc}{chapterx}{\listfigurename}%
